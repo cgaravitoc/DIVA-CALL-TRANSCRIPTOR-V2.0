@@ -6,3 +6,4 @@ screenshot.png
 records/*.wav
 .whisper-cache/
 results_batch/
+.transcriptor-gpu/

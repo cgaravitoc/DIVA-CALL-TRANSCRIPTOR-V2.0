@@ -1,0 +1,5 @@
+# Entorno local con GPU NVIDIA (Windows). Uso:
+#   pip install -r requirements.txt -r requirements-gpu.txt -c constraints.txt
+# ctranslate2 4.8.1 necesita CUDA 12 (cuBLAS) y cuDNN 9; driver NVIDIA >= 525.
+nvidia-cublas-cu12==12.4.5.8
+nvidia-cudnn-cu12==9.1.0.70

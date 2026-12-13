@@ -15,23 +15,91 @@ Pensado para ejecutarse dentro del contenedor Docker (ver docs/BATCH.md):
 También funciona en local con el entorno virtual del proyecto:
 
     python code/batch_transcribe.py --input C:/audios --output C:/resultados
+
+Con GPU NVIDIA (entorno con code/requirements-gpu.txt, ver docs/BATCH_GPU.md):
+
+    python code/batch_transcribe.py --input C:/audios --output C:/resultados --device cuda
 """
 
 import argparse
+import ctypes
 import os
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
 
-from audio_utils import (
+DEVICE_CHOICES = ("auto", "cpu", "cuda")
+DEFAULT_COMPUTE_TYPE = {"cpu": "int8", "cuda": "int8_float16"}
+# DLLs que ctranslate2 necesita en Windows para CUDA 12 / cuDNN 9.
+_CUDA_DLLS = ("cublas64_12.dll", "cublasLt64_12.dll", "cudnn_ops64_9.dll")
+
+
+def _register_cuda_dlls() -> None:
+    """Hace visibles las DLLs de CUDA instaladas con pip (paquetes nvidia-*)."""
+    if os.name != "nt":
+        return
+    nvidia_root = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
+    for bin_dir in sorted(nvidia_root.glob("*/bin")):
+        os.add_dll_directory(str(bin_dir))
+        os.environ["PATH"] = f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"
+
+
+def _cuda_problem() -> str | None:
+    """Devuelve por qué no se puede usar CUDA, o None si está disponible."""
+    try:
+        import ctranslate2
+    except ImportError as exc:
+        return f"ctranslate2 no disponible ({exc})"
+    if ctranslate2.get_cuda_device_count() < 1:
+        return "no se detectó una GPU NVIDIA con CUDA"
+    if os.name == "nt":
+        for dll in _CUDA_DLLS:
+            try:
+                ctypes.WinDLL(dll)
+            except OSError:
+                return f"falta {dll}; instala code/requirements-gpu.txt"
+    return None
+
+
+def _configure_device(argv: list[str] | None) -> tuple[str, str | None]:
+    """
+    Fija WHISPER_DEVICE / WHISPER_COMPUTE_TYPE antes de importar
+    whisper_transcribe, que los lee al importarse.
+    """
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument("--device", choices=DEVICE_CHOICES,
+                     default=os.environ.get("WHISPER_DEVICE", "auto"))
+    pre.add_argument("--compute-type", default=None)
+    known, _ = pre.parse_known_args(argv)
+
+    _register_cuda_dlls()
+    note = None
+    device = known.device
+    if device in ("auto", "cuda"):
+        problem = _cuda_problem()
+        if problem and device == "cuda":
+            raise SystemExit(f"ERROR: --device cuda no es posible: {problem}")
+        if problem:
+            note = f"GPU no disponible ({problem}); se usa CPU."
+        device = "cpu" if problem else "cuda"
+
+    compute_type = known.compute_type or DEFAULT_COMPUTE_TYPE[device]
+    os.environ["WHISPER_DEVICE"] = device
+    os.environ["WHISPER_COMPUTE_TYPE"] = compute_type
+    return device, note
+
+
+_DEVICE, _DEVICE_NOTE = _configure_device(sys.argv[1:])
+
+from audio_utils import (  # noqa: E402  (requiere el dispositivo ya configurado)
     build_prompt,
     format_transcription_output,
     get_audio_duration,
     transcribe_audio_file,
     validate_audio_quality,
 )
-from whisper_transcribe import (
+from whisper_transcribe import (  # noqa: E402
     WHISPER_COMPUTE_TYPE,
     WHISPER_DEVICE,
     WHISPER_MODEL_SIZE,
@@ -131,6 +199,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="No separar canales Agente (izq.) / Usuario (der.).",
     )
+    parser.add_argument(
+        "--device",
+        choices=DEVICE_CHOICES,
+        default="auto",
+        help="auto (GPU si está disponible, si no CPU), cpu o cuda.",
+    )
+    parser.add_argument(
+        "--compute-type",
+        default=None,
+        help="Tipo de cómputo de CTranslate2 (por defecto: int8 en CPU, "
+        "int8_float16 en GPU; con 4 GB de VRAM evitar float16).",
+    )
     return parser.parse_args(argv)
 
 
@@ -166,6 +246,8 @@ def main(argv: list[str] | None = None) -> int:
         f"Modelo: {WHISPER_MODEL_SIZE} | dispositivo: {WHISPER_DEVICE} | "
         f"cómputo: {WHISPER_COMPUTE_TYPE} | separar canales: {'sí' if stereo else 'no'}"
     )
+    if _DEVICE_NOTE:
+        log(f"AVISO: {_DEVICE_NOTE}")
     if not pending:
         log("Nada que hacer. Use --overwrite para volver a transcribir.")
         return 0
