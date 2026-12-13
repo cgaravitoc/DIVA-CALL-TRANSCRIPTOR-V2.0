@@ -1,3 +1,5 @@
 streamlit==1.62.0
 python-dotenv==1.2.3
 faster-whisper==1.2.1
+# av 19.x es incompatible con faster-whisper 1.2.1 (argumento metadata_errors).
+av==18.1.0

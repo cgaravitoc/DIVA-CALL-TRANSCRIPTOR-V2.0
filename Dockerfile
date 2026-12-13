@@ -15,8 +15,10 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY code/requirements.txt .
-RUN python -m pip install --no-cache-dir -r requirements.txt
+COPY code/requirements.txt code/constraints.txt ./
+# constraints.txt pins every transitive dependency to the validated versions,
+# so rebuilding later cannot silently pull incompatible releases.
+RUN python -m pip install --no-cache-dir -r requirements.txt -c constraints.txt
 
 # Download the complete CTranslate2 model to a stable, explicit path. Runtime
 # never resolves a Hugging Face model ID and therefore never needs a network.
