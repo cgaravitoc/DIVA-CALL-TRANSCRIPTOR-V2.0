@@ -44,7 +44,7 @@ Para comprobar la imagen:
 docker run --rm --entrypoint pip diva-transcriptor-batch:latest show av
 ```
 
-Debe mostrar `Version: 18.1.0`.
+Debe mostrar `Version: 18.1.1`.
 
 ## 2. Ejecutar el lote
 
@@ -83,7 +83,8 @@ Salida en consola:
 [17:49:48] Finalizado en 01:50 | OK: 1 | errores: 1 | omitidos (ya existían): 0
 ```
 
-Las horas del log están en UTC (reloj del contenedor).
+Las horas del log usan la zona horaria del equipo (el wrapper la pasa al
+contenedor).
 
 ## 3. Resultados
 

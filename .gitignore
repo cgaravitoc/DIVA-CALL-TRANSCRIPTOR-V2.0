@@ -5,3 +5,4 @@ __pycache__/
 screenshot.png
 records/*.wav
 .whisper-cache/
+results_batch/

@@ -76,6 +76,15 @@ if ($Overwrite) { $scriptArgs += "--overwrite" }
 
 $containerName = "diva-batch-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 
+# Zona horaria del equipo en formato POSIX (p. ej. UTC-05:00 -> "<-05>5"),
+# para que los logs del contenedor muestren la hora local y no UTC.
+$offset = [TimeZoneInfo]::Local.GetUtcOffset([DateTime]::Now)
+$sign = if ($offset -lt [TimeSpan]::Zero) { "-" } else { "+" }
+$abs = $offset.Duration()
+$label = "{0}{1:00}{2}" -f $sign, $abs.Hours, $(if ($abs.Minutes) { "{0:00}" -f $abs.Minutes } else { "" })
+$posixOffset = "{0}{1}{2}" -f $(if ($sign -eq "-") { "" } else { "-" }), $abs.Hours, $(if ($abs.Minutes) { ":{0:00}" -f $abs.Minutes } else { "" })
+$containerTz = "<$label>$posixOffset"
+
 Write-Host "Audios:     $audiosPath"
 Write-Host "Resultados: $resultadosPath"
 Write-Host "Imagen:     $Image  (contenedor: $containerName)"
@@ -85,6 +94,7 @@ Write-Host ""
 docker run --rm --init `
     --name $containerName `
     --network none `
+    -e "TZ=$containerTz" `
     -v "${audiosPath}:/data/input:ro" `
     -v "${resultadosPath}:/data/output" `
     -v "${batchScript}:/app/batch_transcribe.py:ro" `

@@ -84,6 +84,19 @@ docker run -d \
 
 El archivo `*.tar` está excluido de Git.
 
+## Transcripción batch por terminal
+
+Para transcribir una carpeta completa de audios sin usar la interfaz web, uno a
+uno y guardando cada `.txt` en una carpeta de resultados, usa el script batch
+con la imagen `diva-transcriptor-batch`:
+
+```powershell
+.\scripts\run_batch.ps1 -Audios "D:\llamadas\lote1" -Resultados "D:\llamadas\lote1_txt"
+```
+
+El procedimiento completo (construcción de la imagen, opciones, reanudación y
+tiempos esperados) está en [docs/BATCH.md](docs/BATCH.md).
+
 ## Arquitectura de la solución
 
 ### Vista general
@@ -188,6 +201,9 @@ por la transcripción.
 | [code/audio_utils.py](code/audio_utils.py) | Núcleo del dominio: metadatos (`ffprobe`), validación de calidad, preprocesamiento, separación estéreo, orquestación, filtrado de alucinaciones, fusión de canales y formato de salida. |
 | [code/whisper_transcribe.py](code/whisper_transcribe.py) | Adaptador del motor: configura y carga `faster-whisper` una sola vez por proceso y normaliza su salida a `{text, segments, language}`. |
 | [code/transcript_service.py](code/transcript_service.py) | CLI y API Python para procesar un archivo o un directorio de WAV; guarda `.txt` en `records/` y, opcionalmente, un resumen JSON. |
+| [code/batch_transcribe.py](code/batch_transcribe.py) | Transcripción batch de una carpeta con el mismo pipeline que la UI (separación Agente/Usuario); reanudable y con registro de errores. |
+| [scripts/run_batch.ps1](scripts/run_batch.ps1) | Wrapper de Windows que ejecuta el batch en Docker sin red. Ver [docs/BATCH.md](docs/BATCH.md). |
+| [code/constraints.txt](code/constraints.txt) | Versiones exactas de todas las dependencias, para builds reproducibles. |
 | [Dockerfile](Dockerfile) | Imagen autocontenida: Python, dependencias, FFmpeg y el modelo descargado en tiempo de build; fuerza el modo offline en ejecución. |
 
 ### Cómo fue diseñada e implementada
