@@ -52,6 +52,7 @@ la reanudación y `_errores.txt` funcionan igual que en [BATCH.md](BATCH.md).
 | --- | --- | --- |
 | Clip estéreo de 0:40 | ~1:40 | 0:12 |
 | Llamada estéreo de 2:21 | — | 0:37 |
+| Llamada estéreo de 11:37 | — | 3:01 |
 
 - Unas **8× más rápido** que CPU: ~0,25 min de proceso por minuto de audio.
 - Pico de VRAM: **~2,1 GB** con `large-v3` en `int8_float16`. `float16`
