@@ -7,3 +7,5 @@ records/*.wav
 .whisper-cache/
 results_batch/
 .transcriptor-gpu/
+solicitudes/
+results_batch_run.log
